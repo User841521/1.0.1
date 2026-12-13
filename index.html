@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Электронный дневник — Ученик</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Roboto', Arial, sans-serif; }
+        body { background: #eef1f5; min-height: 100vh; color: #1f2d3d; font-size: 14px; }
+        .hidden { display: none !important; }
+
+        /* ===== ВОДЯНОЙ ЗНАК ===== */
+        body::before {
+            content: 'НЕОФИЦИАЛЬНЫЙ ДНЕВНИК • НЕОФИЦИАЛЬНЫЙ ДНЕВНИК • НЕОФИЦИАЛЬНЫЙ ДНЕВНИК';
+            position: fixed; inset: -50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 70px; font-weight: 800; color: rgba(47, 133, 90, 0.06);
+            transform: rotate(-30deg); white-space: nowrap;
+            pointer-events: none; z-index: 0; letter-spacing: 20px;
+            line-height: 200px; text-align: center; overflow: hidden;
+        }
+        body > * { position: relative; z-index: 1; }
+
+        /* ===== Экран входа ===== */
+        #loginScreen {
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+            background: #1f2d3d; position: fixed; inset: 0; z-index: 100;
+        }
+        #loginScreen::before {
+            content: 'НЕОФИЦИАЛЬНЫЙ ДНЕВНИК';
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            font-size: 100px; font-weight: 800; color: rgba(255,255,255,0.05);
+            white-space: nowrap; pointer-events: none; letter-spacing: 15px;
+        }
+        .login-box {
+            background: white; padding: 44px 40px; border-radius: 4px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.35); width: 400px;
+            border-top: 4px solid #c53030; position: relative;
+        }
+        .login-box .unofficial-tag {
+            display: inline-block; background: #fed7d7; color: #742a2a;
+            padding: 4px 10px; border-radius: 3px; font-size: 11px; font-weight: 700;
+            letter-spacing: 0.5px; margin-bottom: 14px; text-transform: uppercase;
+        }
+        .login-box .brand { text-align: center; margin-bottom: 26px; }
+        .login-box h1 { color: #1f2d3d; font-size: 20px; font-weight: 600; }
+        .login-box p { color: #6b7c93; margin-top: 6px; font-size: 13px; }
+
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; color: #2d3748; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+        .form-group input {
+            width: 100%; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 4px;
+            font-size: 14px; transition: border-color 0.2s, box-shadow 0.2s; background: white;
+        }
+        .form-group input:focus { outline: none; border-color: #2f855a; box-shadow: 0 0 0 3px rgba(47,133,90,0.12); }
+
+        .btn { padding: 10px 18px; border: none; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; letter-spacing: 0.2px; }
+        .btn-primary { background: #2f855a; color: white; width: 100%; }
+        .btn-primary:hover { background: #276749; }
+        .btn-danger { background: #c53030; color: white; }
+        .btn-danger:hover { background: #9b2c2c; }
+        .btn-neutral { background: #edf2f7; color: #2d3748; border: 1px solid #cbd5e0; }
+        .btn-neutral:hover { background: #e2e8f0; }
+        .btn-success { background: #2f855a; color: white; }
+        .btn-success:hover { background: #276749; }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+        .error-msg { color: #c53030; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+        .hint { margin-top: 18px; font-size: 12px; color: #94a3b8; text-align: center; }
+
+        /* ===== Основная панель ===== */
+        #studentPanel { padding: 24px; max-width: 1150px; margin: 0 auto; }
+
+        .header {
+            background: white; padding: 18px 28px; border-radius: 4px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 20px;
+            border-left: 4px solid #2f855a;
+        }
+        .header .title h1 { color: #1f2d3d; font-size: 17px; font-weight: 600; }
+        .header .title p { color: #6b7c93; font-size: 12px; margin-top: 3px; }
+        .header .user-info { display: flex; align-items: center; gap: 10px; }
+        .header .user-info .avatar {
+            width: 38px; height: 38px; border-radius: 4px;
+            background: #2f855a; display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 700; font-size: 15px;
+        }
+        .header .user-info .who { color: #2d3748; font-weight: 600; font-size: 13px; }
+        .header .user-info .who small { display: block; color: #6b7c93; font-weight: 400; font-size: 11px; }
+
+        .unofficial-banner {
+            background: #fffaf0; border-left: 4px solid #c05621; padding: 10px 16px;
+            border-radius: 4px; margin-bottom: 16px; font-size: 12.5px; color: #7b341e;
+            font-weight: 600;
+        }
+
+        .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid #cbd5e0; flex-wrap: wrap; }
+        .tab-btn {
+            padding: 12px 20px; background: transparent; border: none; border-bottom: 3px solid transparent;
+            margin-bottom: -2px; cursor: pointer; font-size: 13px; font-weight: 600;
+            color: #6b7c93; transition: all 0.15s;
+        }
+        .tab-btn:hover { color: #2f855a; }
+        .tab-btn.active { color: #2f855a; border-bottom-color: #2f855a; }
+
+        .tab-content { background: white; border-radius: 4px; padding: 26px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .tab-content h2 { color: #1f2d3d; margin-bottom: 20px; font-size: 16px; font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+
+        .day-group { margin-bottom: 18px; }
+        .day-title {
+            background: #2f855a; color: white; padding: 9px 16px; border-radius: 3px;
+            font-weight: 600; margin-bottom: 8px; font-size: 13px;
+            text-transform: uppercase; letter-spacing: 0.4px;
+        }
+        .lesson-item {
+            display: grid; grid-template-columns: 46px 1fr 1fr 100px; gap: 12px;
+            align-items: center; padding: 10px 16px; background: #f7fafc;
+            border-radius: 3px; margin-bottom: 4px; border: 1px solid #e2e8f0; font-size: 13px;
+        }
+        .lesson-item .num {
+            background: #e2e8f0; color: #2f855a; width: 30px; height: 30px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 13px; border: 1px solid #cbd5e0;
+        }
+        .lesson-item .subject { font-weight: 600; color: #1f2d3d; }
+        .lesson-item .teacher { color: #4a5568; }
+        .lesson-item .room { color: #2f855a; font-weight: 600; text-align: right; }
+
+        .subject-marks-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .subject-marks-table th { background: #2f855a; color: white; padding: 11px 12px; text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+        .subject-marks-table td { padding: 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+        .subject-marks-table tr:hover td { background: #f0f4f8; }
+        .subject-marks-table .subject-name { font-weight: 700; color: #1f2d3d; font-size: 13px; }
+        .marks-cell { display: flex; flex-wrap: wrap; gap: 6px; }
+        .mark-chip {
+            display: inline-flex; flex-direction: column; align-items: center;
+            padding: 4px 9px; border-radius: 3px; font-weight: 700; font-size: 14px;
+        }
+        .mark-chip .date { font-size: 10px; font-weight: 400; opacity: 0.7; margin-top: 1px; }
+        .mark-chip-5 { background: #c6f6d5; color: #22543d; }
+        .mark-chip-4 { background: #bee3f8; color: #2a4365; }
+        .mark-chip-3 { background: #feebc8; color: #7b341e; }
+        .mark-chip-2 { background: #fed7d7; color: #742a2a; }
+        .avg-cell { font-weight: 700; color: #2f855a; text-align: center; font-size: 15px; }
+
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+        @media (max-width: 700px) {
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            .lesson-item { grid-template-columns: 40px 1fr; }
+            .lesson-item .teacher, .lesson-item .room { grid-column: 2; }
+        }
+        .stat-card { background: #f7fafc; padding: 16px; border-radius: 4px; border: 1px solid #e2e8f0; text-align: center; }
+        .stat-card .num { font-size: 24px; font-weight: 700; color: #2f855a; }
+        .stat-card .lbl { font-size: 11px; color: #6b7c93; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+        .empty-state { text-align: center; padding: 40px; color: #a0aec0; font-style: italic; font-size: 13px; }
+        .table-wrap { overflow-x: auto; }
+
+        /* ===== Домашние задания (ученик) ===== */
+        .hw-date-group { margin-bottom: 22px; }
+        .hw-date-title {
+            background: #2f855a; color: white; padding: 9px 16px;
+            border-radius: 3px; font-weight: 600; margin-bottom: 8px;
+            font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .hw-date-title .today-tag {
+            background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 3px;
+            font-size: 10px; letter-spacing: 0.5px;
+        }
+        .hw-task {
+            background: #f7fafc; border: 1px solid #e2e8f0; border-left: 3px solid #2c5282;
+            border-radius: 4px; padding: 12px 16px; margin-bottom: 6px;
+        }
+        .hw-task .hw-subject { font-weight: 700; color: #1f2d3d; font-size: 13px; margin-bottom: 6px; }
+        .hw-task .hw-text { color: #2d3748; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+
+        /* ===== Модальное окно настроек ===== */
+        #settingsModal { position:fixed; inset:0; background:rgba(31,45,61,0.7); display:flex; align-items:center; justify-content:center; z-index:999; }
+        #settingsModal .modal-box { background:white; border-radius:4px; padding:30px; width:420px; box-shadow:0 10px 40px rgba(0,0,0,0.3); }
+        #settingsModal h2 { font-size:16px; color:#1f2d3d; margin-bottom:18px; padding-bottom:10px; border-bottom:1px solid #e2e8f0; }
+    </style>
+</head>
+<body>
+
+<!-- ================= ЭКРАН ВХОДА ================= -->
+<div id="loginScreen">
+    <div class="login-box">
+        <div class="brand">
+            <span class="unofficial-tag">Неофициальный ресурс</span>
+            <h1>Электронный дневник</h1>
+            <p>Вход для ученика</p>
+        </div>
+        <div class="form-group">
+            <label>Логин</label>
+            <input type="text" id="loginUser" placeholder="Введите логин" autocomplete="username">
+        </div>
+        <div class="form-group">
+            <label>Пароль</label>
+            <input type="password" id="loginPass" placeholder="Введите пароль" autocomplete="current-password">
+        </div>
+        <button class="btn btn-primary" onclick="doLogin()">Войти в систему</button>
+        <div class="error-msg" id="loginError"></div>
+        <div class="hint">Логин и пароль выдаёт администратор школы</div>
+    </div>
+</div>
+
+<!-- ================= ПАНЕЛЬ УЧЕНИКА ================= -->
+<div id="studentPanel" class="hidden">
+    <div class="header">
+        <div class="title">
+            <h1>Электронный дневник</h1>
+            <p>Личный кабинет ученика</p>
+        </div>
+        <div class="user-info">
+            <div class="avatar" id="userAvatar">?</div>
+            <span class="who" id="userName">—<small id="userClass"></small></span>
+            <button class="btn btn-neutral btn-sm" onclick="openSettings()">Настройки</button>
+            <button class="btn btn-danger btn-sm" onclick="doLogout()">Выйти</button>
+        </div>
+    </div>
+
+    <div class="unofficial-banner">
+        ⚠ Внимание: данный электронный дневник является учебным/демонстрационным проектом и НЕ является официальным документом школы.
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="schedule" onclick="switchTab('schedule')">Расписание</button>
+        <button class="tab-btn" data-tab="marks" onclick="switchTab('marks')">Мои отметки</button>
+        <button class="tab-btn" data-tab="homework" onclick="switchTab('homework')">Домашние задания</button>
+    </div>
+
+    <!-- РАСПИСАНИЕ -->
+    <div id="tab-schedule" class="tab-content">
+        <h2>Расписание уроков</h2>
+        <div id="scheduleContent"></div>
+    </div>
+
+    <!-- ОТМЕТКИ -->
+    <div id="tab-marks" class="tab-content hidden">
+        <h2>Мои отметки</h2>
+        <div id="marksStats" class="stats-row"></div>
+        <div class="table-wrap">
+            <table class="subject-marks-table" id="studentMarksTable">
+                <thead><tr><th>Предмет</th><th>Оценки</th><th style="text-align:center;">Средний балл</th></tr></thead>
+                <tbody id="studentMarksBody"></tbody>
+            </table>
+        </div>
+        <div id="marksEmpty" class="empty-state">Отметок пока нет</div>
+    </div>
+
+    <!-- ДОМАШНИЕ ЗАДАНИЯ -->
+    <div id="tab-homework" class="tab-content hidden">
+        <h2>Домашние задания</h2>
+        <div id="homeworkContent"></div>
+    </div>
+</div>
+
+<!-- ================= МОДАЛЬНОЕ ОКНО НАСТРОЕК ================= -->
+<div id="settingsModal" class="hidden">
+    <div class="modal-box">
+        <h2>Настройки аккаунта</h2>
+        <div class="form-group"><label>Текущий логин</label><input type="text" id="setLogin" readonly style="background:#f7fafc;"></div>
+        <div class="form-group"><label>Новый логин</label><input type="text" id="setNewLogin" placeholder="Оставьте пустым, чтобы не менять"></div>
+        <div class="form-group"><label>Новый пароль</label><input type="text" id="setNewPass" placeholder="Оставьте пустым, чтобы не менять"></div>
+        <div class="error-msg" id="setError" style="text-align:left;"></div>
+        <div style="display:flex; gap:8px; margin-top:16px;">
+            <button class="btn btn-success" onclick="saveSettings()" style="flex:1;">Сохранить</button>
+            <button class="btn btn-neutral" onclick="closeSettings()" style="flex:1;">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let schedule = [];
+    let students = [];
+    let marks    = [];
+    let homework = [];
+    let currentStudent = null;
+
+    const SESSION_KEY = 'ed_current_student';
+
+    function loadData() {
+        schedule = JSON.parse(localStorage.getItem('ed_schedule') || '[]');
+        students = JSON.parse(localStorage.getItem('ed_students') || '[]');
+        marks    = JSON.parse(localStorage.getItem('ed_marks')    || '[]');
+        homework = JSON.parse(localStorage.getItem('ed_homework') || '[]');
+    }
+
+    function saveData() { localStorage.setItem('ed_students', JSON.stringify(students)); }
+
+    /* ===== Авторизация ===== */
+    function doLogin() {
+        loadData();
+        const u = document.getElementById('loginUser').value.trim();
+        const p = document.getElementById('loginPass').value;
+        const err = document.getElementById('loginError');
+
+        const st = students.find(s => s.login === u && s.pass === p);
+        if (st) {
+            currentStudent = st;
+            localStorage.setItem(SESSION_KEY, String(st.id));
+            err.textContent = '';
+            showPanel();
+        } else {
+            err.textContent = 'Неверный логин или пароль. Обратитесь к администратору.';
+        }
+    }
+
+    function doLogout() {
+        currentStudent = null;
+        localStorage.removeItem(SESSION_KEY);
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('studentPanel').classList.add('hidden');
+        document.getElementById('loginUser').value = '';
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginError').textContent = '';
+    }
+
+    document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+    function showPanel() {
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('studentPanel').classList.remove('hidden');
+        document.getElementById('userName').innerHTML = `${esc(currentStudent.name)}<small>Класс ${esc(currentStudent.cls)}</small>`;
+        document.getElementById('userAvatar').textContent = currentStudent.name.charAt(0).toUpperCase();
+        renderSchedule();
+        renderMarks();
+        renderHomework();
+    }
+
+    /* ===== Настройки ===== */
+    function openSettings() {
+        document.getElementById('setLogin').value = currentStudent.login;
+        document.getElementById('setNewLogin').value = '';
+        document.getElementById('setNewPass').value = '';
+        document.getElementById('setError').textContent = '';
+        document.getElementById('settingsModal').classList.remove('hidden');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+    function saveSettings() {
+        const newLogin = document.getElementById('setNewLogin').value.trim();
+        const newPass  = document.getElementById('setNewPass').value.trim();
+        const err = document.getElementById('setError');
+
+        if (!newLogin && !newPass) { err.textContent = 'Заполните хотя бы одно поле'; return; }
+        if (newLogin && newLogin !== currentStudent.login) {
+            if (students.some(s => s.login === newLogin && s.id !== currentStudent.id)) {
+                err.textContent = 'Этот логин уже занят'; return;
+            }
+            currentStudent.login = newLogin;
+        }
+        if (newPass) currentStudent.pass = newPass;
+        const idx = students.findIndex(s => s.id === currentStudent.id);
+        if (idx >= 0) students[idx] = currentStudent;
+        saveData();
+        closeSettings();
+        alert('Настройки сохранены.');
+    }
+
+    /* ===== Вкладки ===== */
+    function switchTab(name) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tab-' + name).classList.remove('hidden');
+        document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add('active');
+    }
+
+    /* ===== Расписание ===== */
+    function renderSchedule() {
+        const cont = document.getElementById('scheduleContent');
+        cont.innerHTML = '';
+        const mySchedule = schedule.filter(s => s.cls === currentStudent.cls);
+        if (mySchedule.length === 0) {
+            cont.innerHTML = '<div class="empty-state">Расписание для вашего класса пока не опубликовано</div>';
+            return;
+        }
+        const daysOrder = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+        daysOrder.forEach(day => {
+            const lessons = mySchedule.filter(s => s.day === day).sort((a,b) => a.lesson - b.lesson);
+            if (lessons.length === 0) return;
+            const group = document.createElement('div');
+            group.className = 'day-group';
+            let html = `<div class="day-title">${day}</div>`;
+            lessons.forEach(l => {
+                html += `
+                    <div class="lesson-item">
+                        <div class="num">${l.lesson}</div>
+                        <div class="subject">${esc(l.subject)}</div>
+                        <div class="teacher">${esc(l.teacher) || '—'}</div>
+                        <div class="room">каб. ${esc(l.room) || '—'}</div>
+                    </div>
+                `;
+            });
+            group.innerHTML = html;
+            cont.appendChild(group);
+        });
+    }
+
+    /* ===== Отметки ===== */
+    function renderMarks() {
+        const tbody = document.getElementById('studentMarksBody');
+        const stats = document.getElementById('marksStats');
+        const empty = document.getElementById('marksEmpty');
+        tbody.innerHTML = '';
+        stats.innerHTML = '';
+
+        const myMarks = marks.filter(m => m.studentId === currentStudent.id);
+        if (myMarks.length === 0) {
+            stats.style.display = 'none';
+            document.getElementById('studentMarksTable').style.display = 'none';
+            empty.style.display = 'block';
+            return;
+        }
+        stats.style.display = 'grid';
+        document.getElementById('studentMarksTable').style.display = 'table';
+        empty.style.display = 'none';
+
+        const avg = (myMarks.reduce((s,m) => s + m.value, 0) / myMarks.length).toFixed(2);
+        const fives = myMarks.filter(m => m.value === 5).length;
+        const fails = myMarks.filter(m => m.value <= 2).length;
+
+        stats.innerHTML = `
+            <div class="stat-card"><div class="num">${myMarks.length}</div><div class="lbl">Всего отметок</div></div>
+            <div class="stat-card"><div class="num">${avg}</div><div class="lbl">Средний балл</div></div>
+            <div class="stat-card"><div class="num">${fives}</div><div class="lbl">Пятёрок</div></div>
+            <div class="stat-card"><div class="num">${fails}</div><div class="lbl">Неудовлетворительных</div></div>
+        `;
+
+        const bySubject = {};
+        myMarks.forEach(m => { if (!bySubject[m.subject]) bySubject[m.subject] = []; bySubject[m.subject].push(m); });
+
+        Object.keys(bySubject).sort().forEach(subject => {
+            const list = bySubject[subject].sort((a,b) => new Date(a.date) - new Date(b.date));
+            const avgSubj = (list.reduce((s,m) => s + m.value, 0) / list.length).toFixed(2);
+            let chips = list.map(m => `
+                <span class="mark-chip mark-chip-${m.value}">
+                    ${m.value}<span class="date">${formatDate(m.date)}</span>
+                </span>
+            `).join('');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="subject-name">${esc(subject)}</td>
+                <td><div class="marks-cell">${chips}</div></td>
+                <td class="avg-cell">${avgSubj}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    /* ===== Домашние задания ===== */
+    function renderHomework() {
+        const cont = document.getElementById('homeworkContent');
+        cont.innerHTML = '';
+
+        const myHw = homework
+            .filter(h => h.cls === currentStudent.cls)
+            .sort((a,b) => new Date(a.date) - new Date(b.date));
+
+        if (myHw.length === 0) {
+            cont.innerHTML = '<div class="empty-state">Домашних заданий для вашего класса пока нет</div>';
+            return;
+        }
+
+        // Группировка по датам
+        const byDate = {};
+        myHw.forEach(h => { if (!byDate[h.date]) byDate[h.date] = []; byDate[h.date].push(h); });
+
+        const today = todayISO();
+        Object.keys(byDate).sort().forEach(date => {
+            const isToday = date === today;
+            const isPast = date < today;
+            const group = document.createElement('div');
+            group.className = 'hw-date-group';
+
+            const label = isToday ? 'Сегодня' : formatDate(date);
+            const tag = isToday ? '<span class="today-tag">СЕГОДНЯ</span>' : (isPast ? '<span class="today-tag">ПРОШЛО</span>' : '');
+
+            let html = `<div class="hw-date-title"><span>На ${label}</span>${tag}</div>`;
+            byDate[date].sort((a,b) => a.subject.localeCompare(b.subject)).forEach(h => {
+                html += `
+                    <div class="hw-task">
+                        <div class="hw-subject">${esc(h.subject)}</div>
+                        <div class="hw-text">${esc(h.text)}</div>
+                    </div>
+                `;
+            });
+            group.innerHTML = html;
+            cont.appendChild(group);
+        });
+    }
+
+    /* ===== Вспомогательные ===== */
+    function esc(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function formatDate(iso) {
+        if (!iso) return '—';
+        const [y,m,d] = iso.split('-');
+        return `${d}.${m}.${y}`;
+    }
+    function todayISO() { return new Date().toISOString().split('T')[0]; }
+
+    /* ===== Автовосстановление и синхронизация ===== */
+    function autoRestore() {
+        loadData();
+        const savedId = localStorage.getItem(SESSION_KEY);
+        if (savedId) {
+            const st = students.find(s => String(s.id) === savedId);
+            if (st) { currentStudent = st; showPanel(); return; }
+        }
+        document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    window.addEventListener('storage', e => {
+        if (!currentStudent) return;
+        if (['ed_schedule','ed_students','ed_marks','ed_homework','ed_subjects'].includes(e.key)) {
+            loadData();
+            const fresh = students.find(s => s.id === currentStudent.id);
+            if (fresh) {
+                currentStudent = fresh;
+                renderSchedule();
+                renderMarks();
+                renderHomework();
+            } else {
+                doLogout();
+            }
+        }
+    });
+
+    autoRestore();
+</script>
+</body>
+</html>
